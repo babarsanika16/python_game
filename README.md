@@ -32,7 +32,7 @@ The game provides hints to help the player identify whether the guessed number i
 
 1. Clone this repository:
    
-   git clone YOUR_REPOSITORY_LINK
+   git clone https://github.com/babarsanika16/python_game.git
 
 2. Open the project folder.
 

@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseGuess — Interactive Number Guessing Game</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Background Canvas for floating particles & win confetti -->
+  <canvas id="fx-canvas" aria-hidden="true"></canvas>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">🎯</div>
+        <div>
+          <h1>PulseGuess</h1>
+          <p class="subtitle">Interactive Number Arcade</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="sound-toggle" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">
+          <span id="sound-icon">🔊</span>
+        </button>
+        <button id="stats-btn" class="icon-btn" type="button" title="Leaderboard & Stats" aria-label="Leaderboard and Stats">
+          <span>🏆</span>
+        </button>
+        <button id="how-to-btn" class="icon-btn" type="button" title="How to Play" aria-label="How to Play">
+          <span>❓</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Live Stats Strip -->
+    <section class="stats-strip" aria-label="Game Statistics">
+      <div class="stat-pill">
+        <span class="stat-label">Score</span>
+        <span id="current-score" class="stat-value">0</span>
+      </div>
+      <div class="stat-pill">
+        <span class="stat-label">Best</span>
+        <span id="best-score" class="stat-value accent">0</span>
+      </div>
+      <div class="stat-pill">
+        <span class="stat-label">Streak</span>
+        <span id="win-streak" class="stat-value fire">0 🔥</span>
+      </div>
+      <div class="stat-pill">
+        <span class="stat-label">Mode</span>
+        <span id="mode-badge" class="stat-value">Classic</span>
+      </div>
+    </section>
+
+    <!-- Main Game Card -->
+    <main id="game-card" class="game-card">
+      <!-- Mode & Difficulty Selector -->
+      <div class="controls-row">
+        <div class="segmented-control" role="tablist" aria-label="Game Mode">
+          <button class="seg-btn active" data-game-mode="solo" role="tab" aria-selected="true">Solo</button>
+          <button class="seg-btn" data-game-mode="daily" role="tab" aria-selected="false">Daily</button>
+          <button class="seg-btn" data-game-mode="duel" role="tab" aria-selected="false">2P Duel</button>
+        </div>
+
+        <div id="difficulty-group" class="difficulty-pills" role="group" aria-label="Difficulty">
+          <button class="diff-btn" data-diff="easy">Easy <span>1-50</span></button>
+          <button class="diff-btn active" data-diff="classic">Classic <span>1-100</span></button>
+          <button class="diff-btn" data-diff="hard">Hard <span>1-500</span></button>
+          <button class="diff-btn" data-diff="insane">Insane <span>1-1000</span></button>
+        </div>
+      </div>
+
+      <!-- 2-Player Secret Setup Overlay (shown only in 2P Duel setup) -->
+      <div id="duel-setup" class="duel-setup hidden">
+        <div class="duel-badge">2-Player Pass &amp; Play</div>
+        <h2>Player 1: Set the Secret Number</h2>
+        <p>Pick a secret number between <strong id="duel-min">1</strong> and <strong id="duel-max">100</strong>. Don't let Player 2 peek!</p>
+        <div class="duel-input-row">
+          <input id="duel-secret-input" type="password" inputmode="numeric" placeholder="Secret #" autocomplete="off" />
+          <button id="duel-start-btn" class="primary-btn" type="button">Lock Secret 🔒</button>
+        </div>
+        <p id="duel-error" class="inline-error hidden"></p>
+      </div>
+
+      <!-- Active Gameplay Area -->
+      <div id="play-area" class="play-area">
+        <!-- Attempts Hearts / Orbs -->
+        <div class="attempts-header">
+          <span class="attempts-text">Attempts Left: <strong id="attempts-count">5</strong></span>
+          <div id="attempts-orbs" class="attempts-orbs" aria-hidden="true"></div>
+        </div>
+
+        <!-- Shrinking Visual Range Bar -->
+        <div class="range-visualizer">
+          <div class="range-labels">
+            <span id="range-low-label" class="mono">1</span>
+            <span class="range-title">Active Search Zone</span>
+            <span id="range-high-label" class="mono">100</span>
+          </div>
+          <div class="range-track">
+            <div id="range-active-bar" class="range-active-bar"></div>
+            <div id="range-guess-marker" class="range-guess-marker hidden"></div>
+          </div>
+        </div>
+
+        <!-- Feedback & Temperature Meter -->
+        <div id="feedback-box" class="feedback-box neutral">
+          <div id="temp-emoji" class="temp-emoji">🎲</div>
+          <div class="feedback-text-wrap">
+            <div id="feedback-title" class="feedback-title">Make your first guess!</div>
+            <div id="feedback-sub" class="feedback-sub">Guess a number between 1 and 100</div>
+          </div>
+          <div id="temp-pill" class="temp-pill hidden">Warm</div>
+        </div>
+
+        <!-- Guess Input Form -->
+        <form id="guess-form" class="guess-form" autocomplete="off">
+          <div class="input-wrap">
+            <input
+              id="guess-input"
+              type="number"
+              inputmode="numeric"
+              placeholder="Enter guess..."
+              min="1"
+              max="100"
+              required
+            />
+            <button id="guess-btn" class="primary-btn" type="submit">
+              Guess <span class="btn-arrow">→</span>
+            </button>
+          </div>
+          <div class="quick-actions">
+            <button id="hint-btn" class="ghost-btn" type="button">
+              💡 Hint <span class="hint-cost">(-15 pts)</span>
+            </button>
+            <button id="restart-btn" class="ghost-btn" type="button">
+              🔄 New Round
+            </button>
+          </div>
+        </form>
+
+        <!-- Hint Banner -->
+        <div id="hint-banner" class="hint-banner hidden"></div>
+
+        <!-- Guess History -->
+        <div class="history-section">
+          <div class="history-header">
+            <span>Guess History</span>
+            <span id="history-count" class="mono">0 guesses</span>
+          </div>
+          <div id="guess-history" class="guess-history">
+            <span class="history-empty">Your guesses will appear here...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- End-of-Round Overlay Banner (Win / Loss) -->
+      <div id="result-overlay" class="result-overlay hidden" role="dialog" aria-live="polite">
+        <div class="result-card">
+          <div id="result-emoji" class="result-emoji">🎉</div>
+          <h2 id="result-title">You Nailed It!</h2>
+          <p id="result-desc">You guessed the secret number in 3 attempts.</p>
+
+          <div class="result-metrics">
+            <div class="metric-box">
+              <span>Secret Number</span>
+              <strong id="result-number" class="mono">42</strong>
+            </div>
+            <div class="metric-box">
+              <span>Round Score</span>
+              <strong id="result-score" class="mono">+120</strong>
+            </div>
+          </div>
+
+          <!-- New High Score Name Entry -->
+          <div id="highscore-entry" class="highscore-entry hidden">
+            <label for="player-name-input">🏆 New Top-5 Score! Enter your name:</label>
+            <div class="hs-row">
+              <input id="player-name-input" type="text" maxlength="16" placeholder="Your name" />
+              <button id="save-score-btn" class="primary-btn" type="button">Save</button>
+            </div>
+          </div>
+
+          <button id="play-again-btn" class="primary-btn full-width" type="button">
+            Play Again 🚀
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <span>Tip: Press <kbd>Enter</kbd> to guess • <kbd>R</kbd> to restart</span>
+    </footer>
+  </div>
+
+  <!-- Leaderboard & Stats Modal -->
+  <div id="stats-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="stats-modal-title">
+    <div class="modal-backdrop" data-close-modal="stats-modal"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="stats-modal-title">🏆 Leaderboard &amp; Stats</h2>
+        <button class="close-btn" data-close-modal="stats-modal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-stats-grid">
+        <div class="m-stat">
+          <span>Games Played</span>
+          <strong id="stat-games">0</strong>
+        </div>
+        <div class="m-stat">
+          <span>Win Rate</span>
+          <strong id="stat-winrate">0%</strong>
+        </div>
+        <div class="m-stat">
+          <span>Best Streak</span>
+          <strong id="stat-best-streak">0</strong>
+        </div>
+      </div>
+      <h3 class="lb-heading">Local Top 5 Scores</h3>
+      <ol id="leaderboard-list" class="leaderboard-list">
+        <li class="lb-empty">No scores recorded yet. Win a round!</li>
+      </ol>
+      <button id="clear-stats-btn" class="danger-link" type="button">Reset Local Stats</button>
+    </div>
+  </div>
+
+  <!-- How to Play Modal -->
+  <div id="howto-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="howto-modal-title">
+    <div class="modal-backdrop" data-close-modal="howto-modal"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="howto-modal-title">❓ How to Play</h2>
+        <button class="close-btn" data-close-modal="howto-modal" aria-label="Close">✕</button>
+      </div>
+      <ul class="howto-list">
+        <li><strong>Pick a Mode:</strong> Play <em>Solo</em>, try the <em>Daily</em> challenge (same number for everyone today!), or challenge a friend in <em>2P Duel</em>.</li>
+        <li><strong>Watch the Zone:</strong> The Active Search Zone bar shrinks automatically as you narrow down the range.</li>
+        <li><strong>Read the Heat:</strong> Temperature badges (❄️ Freezing → 🔥 Scorching) tell you how close you are!</li>
+        <li><strong>Use Hints Wisely:</strong> Stuck? Click <em>Hint</em> for a mathematical clue at a small point cost.</li>
+      </ul>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
